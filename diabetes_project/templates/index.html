@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Prédiction du Diabète - Interface Professionnelle</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <div class="header">
+            <div class="logo-container">
+                <div class="logo">🏥</div>
+                <h1>Système de Prédiction du Diabète</h1>
+            </div>
+            <p class="subtitle">Intelligence Artificielle pour la Santé | Modèle: <span id="model-name">{{ model_name }}</span></p>
+        </div>
+
+        <!-- Main Content -->
+        <div class="main-content">
+            <!-- Input Form -->
+            <div class="form-card">
+                <div class="card-header">
+                    <h2>📋 Informations du Patient</h2>
+                    <p>Veuillez renseigner toutes les données médicales</p>
+                </div>
+
+                <form id="prediction-form">
+                    <div class="form-grid">
+                        <div class="input-group">
+                            <label for="pregnancies">
+                                <span class="label-icon">🤰</span>
+                                Nombre de grossesses
+                            </label>
+                            <input type="number" id="pregnancies" name="pregnancies" step="1" min="0" max="20" required>
+                            <small>Entre 0 et 20</small>
+                        </div>
+
+                        <div class="input-group">
+                            <label for="glucose">
+                                <span class="label-icon">🩸</span>
+                                Glucose (mg/dL)
+                            </label>
+                            <input type="number" id="glucose" name="glucose" step="1" min="0" max="300" required>
+                            <small>Normal: 70-140 mg/dL</small>
+                        </div>
+
+                        <div class="input-group">
+                            <label for="bloodpressure">
+                                <span class="label-icon">❤️</span>
+                                Pression artérielle (mm Hg)
+                            </label>
+                            <input type="number" id="bloodpressure" name="bloodpressure" step="1" min="0" max="200" required>
+                            <small>Normal: 60-120 mm Hg</small>
+                        </div>
+
+                        <div class="input-group">
+                            <label for="skinthickness">
+                                <span class="label-icon">📏</span>
+                                Épaisseur de la peau (mm)
+                            </label>
+                            <input type="number" id="skinthickness" name="skinthickness" step="1" min="0" max="100" required>
+                            <small>Épaisseur du pli cutané</small>
+                        </div>
+
+                        <div class="input-group">
+                            <label for="insulin">
+                                <span class="label-icon">💉</span>
+                                Insuline (µU/mL)
+                            </label>
+                            <input type="number" id="insulin" name="insulin" step="1" min="0" max="500" required>
+                            <small>Niveau d'insuline sérique</small>
+                        </div>
+
+                        <div class="input-group">
+                            <label for="bmi">
+                                <span class="label-icon">⚖️</span>
+                                IMC (Body Mass Index)
+                            </label>
+                            <input type="number" id="bmi" name="bmi" step="0.1" min="10" max="50" required>
+                            <small>Normal: 18.5-25</small>
+                        </div>
+
+                        <div class="input-group">
+                            <label for="dpf">
+                                <span class="label-icon">🧬</span>
+                                Fonction génétique du diabète
+                            </label>
+                            <input type="number" id="dpf" name="dpf" step="0.01" min="0" max="2.5" required>
+                            <small>Score de prédisposition génétique</small>
+                        </div>
+
+                        <div class="input-group">
+                            <label for="age">
+                                <span class="label-icon">🎂</span>
+                                Âge (années)
+                            </label>
+                            <input type="number" id="age" name="age" step="1" min="0" max="120" required>
+                            <small>Âge du patient</small>
+                        </div>
+                    </div>
+
+                    <div class="button-group">
+                        <button type="button" id="reset-btn" class="btn btn-secondary">
+                            🔄 Réinitialiser
+                        </button>
+                        <button type="submit" id="predict-btn" class="btn btn-primary">
+                            🔍 Prédire le Risque
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Results Section -->
+            <div class="results-card" id="results-card" style="display: none;">
+                <div class="card-header">
+                    <h2>📊 Résultat de l'Analyse</h2>
+                </div>
+
+                <div id="results-content">
+                    <!-- Dynamic content will be inserted here -->
+                </div>
+            </div>
+
+            <!-- Loading Spinner -->
+            <div class="loading-spinner" id="loading-spinner" style="display: none;">
+                <div class="spinner"></div>
+                <p>Analyse en cours...</p>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <div class="footer">
+            <p>© 2024 - Système de Prédiction du Diabète | Modèle entraîné avec l'algorithme {{ model_name }}</p>
+            <p class="disclaimer">⚠️ Cet outil est à usage éducatif. Consultez toujours un professionnel de santé.</p>
+        </div>
+    </div>
+
+    <script>
+        const form = document.getElementById('prediction-form');
+        const resultsCard = document.getElementById('results-card');
+        const resultsContent = document.getElementById('results-content');
+        const loadingSpinner = document.getElementById('loading-spinner');
+        const resetBtn = document.getElementById('reset-btn');
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            // Show loading spinner
+            loadingSpinner.style.display = 'flex';
+            resultsCard.style.display = 'none';
+
+            // Collect form data
+            const formData = new FormData(form);
+
+            try {
+                const response = await fetch('/predict', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const result = await response.json();
+
+                if (response.ok) {
+                    displayResults(result);
+                } else {
+                    displayError(result.error);
+                }
+            } catch (error) {
+                displayError('Erreur de connexion au serveur');
+            } finally {
+                loadingSpinner.style.display = 'none';
+            }
+        });
+
+        function displayResults(result) {
+            const diagnostic = result.diagnostic;
+            const isDiabetic = diagnostic === 'DIABÉTIQUE';
+
+            let warningHtml = '';
+            if (result.warnings && result.warnings.length > 0) {
+                warningHtml = `
+                    <div class="warning-box">
+                        <strong>⚠️ Attention:</strong>
+                        <ul>
+                            ${result.warnings.map(w => `<li>${w}</li>`).join('')}
+                        </ul>
+                    </div>
+                `;
+            }
+
+            let probabilityHtml = '';
+            if (result.probability) {
+                const probaDiabetic = (result.probability.diabetic * 100).toFixed(1);
+                const probaNonDiabetic = (result.probability.non_diabetic * 100).toFixed(1);
+                const confidence = result.confidence.toFixed(1);
+
+                let confidenceColor = '';
+                let confidenceText = '';
+                if (result.confidence > 80) {
+                    confidenceColor = '#28a745';
+                    confidenceText = 'Confiance Élevée';
+                } else if (result.confidence > 60) {
+                    confidenceColor = '#ffc107';
+                    confidenceText = 'Confiance Modérée';
+                } else {
+                    confidenceColor = '#dc3545';
+                    confidenceText = 'Confiance Faible';
+                }
+
+                probabilityHtml = `
+                    <div class="probability-section">
+                        <h3>Probabilités</h3>
+                        <div class="probability-bars">
+                            <div class="prob-item">
+                                <span>Non Diabétique:</span>
+                                <div class="progress-bar">
+                                    <div class="progress-fill" style="width: ${probaNonDiabetic}%; background: linear-gradient(90deg, #28a745, #20c997);">
+                                        <span>${probaNonDiabetic}%</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="prob-item">
+                                <span>Diabétique:</span>
+                                <div class="progress-bar">
+                                    <div class="progress-fill" style="width: ${probaDiabetic}%; background: linear-gradient(90deg, #dc3545, #ff6b6b);">
+                                        <span>${probaDiabetic}%</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="confidence-box" style="border-left-color: ${confidenceColor}">
+                            <strong>Niveau de confiance:</strong> ${confidence}% - ${confidenceText}
+                        </div>
+                    </div>
+                `;
+            }
+
+            const html = `
+                <div class="diagnostic-box ${isDiabetic ? 'diabetic' : 'non-diabetic'}">
+                    <div class="diagnostic-icon">
+                        ${isDiabetic ? '⚠️' : '✅'}
+                    </div>
+                    <div class="diagnostic-text">
+                        <h3>Diagnostic: ${diagnostic}</h3>
+                        <p>Le modèle ${isDiabetic ? 'détecte un risque élevé de diabète' : 'ne détecte pas de risque significatif de diabète'}</p>
+                    </div>
+                </div>
+                ${warningHtml}
+                ${probabilityHtml}
+                <div class="recommendation-box">
+                    <strong>💡 Recommandation:</strong>
+                    <p>${isDiabetic ?
+                        'Consultez immédiatement un médecin pour un diagnostic précis. Un suivi médical régulier est recommandé.' :
+                        'Maintenez un mode de vie sain et effectuez des contrôles réguliers. Continuez à surveiller votre santé.'}
+                    </p>
+                </div>
+            `;
+
+            resultsContent.innerHTML = html;
+            resultsCard.style.display = 'block';
+
+            // Scroll to results
+            resultsCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+
+        function displayError(error) {
+            const html = `
+                <div class="error-box">
+                    <strong>❌ Erreur:</strong>
+                    <p>${error}</p>
+                    <p>Veuillez vérifier les données saisies et réessayer.</p>
+                </div>
+            `;
+            resultsContent.innerHTML = html;
+            resultsCard.style.display = 'block';
+        }
+
+        // Reset form
+        resetBtn.addEventListener('click', () => {
+            form.reset();
+            resultsCard.style.display = 'none';
+        });
+
+        // Input validation avec feedback visuel
+        const inputs = document.querySelectorAll('input');
+        inputs.forEach(input => {
+            input.addEventListener('input', () => {
+                if (input.checkValidity()) {
+                    input.style.borderColor = '#28a745';
+                } else {
+                    input.style.borderColor = '#dc3545';
+                }
+            });
+        });
+
+        // Load example patient data (optionnel)
+        function loadExamplePatient() {
+            const exampleData = {
+                pregnancies: 2,
+                glucose: 130,
+                bloodpressure: 80,
+                skinthickness: 25,
+                insulin: 90,
+                bmi: 28.5,
+                dpf: 0.5,
+                age: 35
+            };
+
+            for (const [key, value] of Object.entries(exampleData)) {
+                const input = document.getElementById(key);
+                if (input) input.value = value;
+                // Trigger validation
+                const event = new Event('input');
+                input.dispatchEvent(event);
+            }
+        }
+
+        // Optional: Add example button
+        const exampleBtn = document.createElement('button');
+        exampleBtn.type = 'button';
+        exampleBtn.textContent = '📋 Exemple';
+        exampleBtn.className = 'btn btn-example';
+        exampleBtn.onclick = loadExamplePatient;
+        document.querySelector('.button-group').appendChild(exampleBtn);
+    </script>
+</body>
+</html>
